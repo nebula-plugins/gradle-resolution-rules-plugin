@@ -2,6 +2,7 @@ package nebula.plugin.resolutionrules
 
 import com.sun.net.httpserver.HttpServer
 import org.gradle.api.InvalidUserDataException
+import org.gradle.api.JavaVersion
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.util.GradleVersion
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -287,8 +288,17 @@ internal class ReplaceRulesTest {
                 "--configuration-cache", "--configuration-cache-problems=fail", "--no-watch-fs",
                 "--max-workers=2", "--stacktrace"
             ) + if (isolated) listOf("-Dorg.gradle.unsafe.isolated-projects=true", "--parallel") else emptyList()
+            // Gradle 8.14 cannot run on Java 25; current-Gradle fixtures still use the matrix JDK.
+            val javaFlags = if (GradleVersion.version(version) < GradleVersion.version("9.1") &&
+                JavaVersion.current().majorVersion.toInt() >= 25
+            ) {
+                val compatibleJavaHome = System.getenv("JAVA_HOME_21_X64")
+                    ?: System.getenv("JAVA_HOME_21_AARCH64")
+                    ?: error("Gradle $version needs a compatible JVM: set JAVA_HOME_21_X64 or JAVA_HOME_21_AARCH64 to JDK 21")
+                listOf("-Dorg.gradle.java.home=$compatibleJavaHome")
+            } else emptyList()
             val result = GradleRunner.create().withProjectDir(directory).withPluginClasspath()
-                .withGradleVersion(version).withArguments(arguments).build()
+                .withGradleVersion(version).withArguments(arguments + javaFlags).build()
             assertTrue(result.output.contains(if (reuse) "Reusing configuration cache" else "Configuration cache entry stored"), result.output)
             projects.forEach { project ->
                 cases.forEachIndexed { index, (dependencies, expected) ->
