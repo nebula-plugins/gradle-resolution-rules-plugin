@@ -66,7 +66,7 @@ data class RuleSet(
      */
     fun dependencyRulesPartOne(): List<Rule> {
         val replacements = ReplaceRules(replace)
-        return replacements.nativeRules + listOfNotNull(replacements.takeUnless { it.isEmpty }, DenyRules(deny)) +
+        return replacements.replacedByRules + listOfNotNull(replacements.takeIf { it.requiresCapabilities }, DenyRules(deny)) +
             exclude + listOf(SubstituteRules(substitute), RejectRules(reject))
     }
 

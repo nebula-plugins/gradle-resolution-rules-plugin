@@ -18,16 +18,22 @@ private const val REPLACEMENT_CAPABILITY_GROUP = "nebula.replacement"
 private fun ReplaceRule.capabilityName(): String =
     Base64.getUrlEncoder().withoutPadding().encodeToString("$module->$with".toByteArray(Charsets.UTF_8))
 
+/**
+ * Gradle's `replacedBy` keeps one target per source: registering another target overwrites the first.
+ * Sources with multiple targets, together with their related replacement rules, use capabilities instead.
+ * Unrelated rules continue to use `replacedBy`.
+ */
 class ReplaceRules(rules: List<ReplaceRule>) : Rule {
-    val nativeRules: List<ReplaceRule>
+    val replacedByRules: List<ReplaceRule>
     private val capabilityRules: List<ReplaceRule>
     @Transient private var metadataRegistered = false
 
-    val isEmpty: Boolean
-        get() = capabilityRules.isEmpty()
+    val requiresCapabilities: Boolean
+        get() = capabilityRules.isNotEmpty()
 
     init {
         val targets = rules.groupBy { it.module }.mapValues { (_, rules) -> rules.map { it.with }.toSet() }
+        // Include incoming and outgoing rules so a chain is not split between replacedBy and capability resolution.
         val related = rules.flatMap { listOf(it.module to it.with, it.with to it.module) }
             .groupBy({ it.first }, { it.second })
         val affected = mutableSetOf<String>()
@@ -36,7 +42,7 @@ class ReplaceRules(rules: List<ReplaceRule>) : Rule {
             val module = pending.removeFirst()
             if (affected.add(module)) pending.addAll(related[module].orEmpty())
         }
-        nativeRules = rules.filterNot { it.module in affected }
+        replacedByRules = rules.filterNot { it.module in affected }
         capabilityRules = rules.filter { it.module in affected }.distinctBy { it.module to it.with }
 
         val visited = mutableSetOf<String>()

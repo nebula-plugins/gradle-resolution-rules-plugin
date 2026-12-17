@@ -5,8 +5,9 @@ import org.gradle.api.InvalidUserDataException
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.util.GradleVersion
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
@@ -210,11 +211,11 @@ internal class ReplaceRulesTest {
     }
 
     @Test
-    fun `repeated declarations of the same target stay on the native path`() {
+    fun `repeated declarations of the same target keep using replacedBy`() {
         val rules = listOf(replacement("a", "b"), replacement("a", "b"), replacement("b", "c"))
         val replacements = ReplaceRules(rules)
-        assertTrue(replacements.isEmpty)
-        assertEquals(rules, replacements.nativeRules)
+        assertFalse(replacements.requiresCapabilities)
+        assertEquals(rules, replacements.replacedByRules)
     }
 
     @Test
